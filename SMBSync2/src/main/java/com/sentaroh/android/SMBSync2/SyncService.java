@@ -146,7 +146,7 @@ public class SyncService extends Service {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "SMBSync2-Service-onStartCommand");
         wl.acquire(1000);
         startForegroundCompat();
-        if (!mGp.activityIsBackground || mGp.syncThreadActive) stopForegroundCompat();
+        if (!mGp.activityIsBackground) stopForegroundCompat();
         String action = "";
         if (intent != null) if (intent.getAction() != null) action = intent.getAction();
         mUtil.addDebugMsg(1, "I", "onStartCommand entered, action=" + action+", mGp.activityIsBackground="+mGp.activityIsBackground);
@@ -155,6 +155,7 @@ public class SyncService extends Service {
                 startSyncByScheduler(intent);
             } else {
                 mUtil.addDebugMsg(1,"I","Schedule sync request is ignored because scheuler is disabled");
+                if (!mGp.syncThreadActive) stopForegroundCompat();
             }
         } else if (action.equals(SMBSYNC2_START_SYNC_INTENT)) {
             startSyncByAnotherAppl(intent);
@@ -695,7 +696,6 @@ public class SyncService extends Service {
                     hideDialogWindow();
                     synchronized (mGp.syncRequestQueue) {
                         if (mGp.syncRequestQueue.size() > 0) {
-                            stopForegroundCompat();
                             showSyncEndNotificationMessage();
                             startSyncThread();
                         } else {
