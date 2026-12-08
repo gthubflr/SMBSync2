@@ -146,7 +146,6 @@ public class SyncService extends Service {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "SMBSync2-Service-onStartCommand");
         wl.acquire(1000);
         startForegroundCompat();
-        if (!mGp.activityIsBackground) stopForegroundCompat();
         String action = "";
         if (intent != null) if (intent.getAction() != null) action = intent.getAction();
         mUtil.addDebugMsg(1, "I", "onStartCommand entered, action=" + action+", mGp.activityIsBackground="+mGp.activityIsBackground);
@@ -167,6 +166,7 @@ public class SyncService extends Service {
                 stopSelf();
             }
         }
+        if (isSyncIdle()) stopForegroundCompat();
         return START_STICKY;
     }
 
@@ -182,6 +182,12 @@ public class SyncService extends Service {
         mUtil.addDebugMsg(1, "I", CommonUtilities.getExecutedMethodName() + " entered, qs=" + mGp.syncRequestQueue.size());
         if (isServiceToBeStopped()) stopSelf();
         return super.onUnbind(intent);
+    }
+
+    private boolean isSyncIdle() {
+        synchronized (mGp.syncRequestQueue) {
+            return !mGp.syncThreadActive && mGp.syncRequestQueue.size() == 0;
+        }
     }
 
     private void stopForegroundCompat() {
@@ -498,8 +504,10 @@ public class SyncService extends Service {
     private void setActivityForeground() {
         mGp.activityIsBackground = false;
         NotificationUtil.setNotificationEnabled(mGp, false);
-        stopForegroundCompat();
-        NotificationUtil.clearNotification(mGp, mUtil);
+        if (isSyncIdle()) {
+            stopForegroundCompat();
+            NotificationUtil.clearNotification(mGp, mUtil);
+        }
     }
 
     private void setActivityBackground() {
@@ -682,10 +690,8 @@ public class SyncService extends Service {
             mUtil.addLogMsg("W", mContext.getString(R.string.msgs_svc_can_not_start_sync_task_disabled));
             return;
         }
-        if (NotificationUtil.isNotificationEnabled(mGp)) {
-            startForegroundCompat();
-        }
         if (mGp.syncRequestQueue.size() > 0) {
+            startForegroundCompat();
             mGp.acquireWakeLock(mContext, mUtil);
             NotifyEvent ntfy = new NotifyEvent(mContext);
             ntfy.setListener(new NotifyEventListener() {

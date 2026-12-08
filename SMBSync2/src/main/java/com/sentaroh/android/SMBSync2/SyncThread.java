@@ -808,7 +808,7 @@ public class SyncThread extends Thread {
         if (sti.getMasterFolderType().equals(SyncTaskItem.SYNC_FOLDER_TYPE_SMB)) {
             String addr=null;
             if (!sti.getMasterSmbHostName().equals("")) {
-                addr = CommonUtilities.resolveHostName(mGp, mStwa.util, mStwa.masterAuth.getSmbLevel(), sti.getMasterSmbHostName());
+                addr = resolveHostNameWithRetry(mStwa.masterAuth.getSmbLevel(), sti.getMasterSmbHostName());
                 if (addr == null) {
                     String msg = mStwa.context.getString(R.string.msgs_mirror_remote_name_not_found) +
                             sti.getMasterSmbHostName();
@@ -847,7 +847,7 @@ public class SyncThread extends Thread {
         if (sti.getTargetFolderType().equals(SyncTaskItem.SYNC_FOLDER_TYPE_SMB)) {
             String addr=null;
             if (!sti.getTargetSmbHostName().equals("")) {
-                addr = CommonUtilities.resolveHostName(mGp, mStwa.util, mStwa.targetAuth.getSmbLevel(), sti.getTargetSmbHostName());
+                addr = resolveHostNameWithRetry(mStwa.targetAuth.getSmbLevel(), sti.getTargetSmbHostName());
                 if (addr == null) {
                     String msg = mStwa.context.getString(R.string.msgs_mirror_remote_name_not_found) + sti.getTargetSmbHostName();
                     mStwa.util.addLogMsg("E", "", msg);
@@ -922,6 +922,20 @@ public class SyncThread extends Thread {
 //            cnt--;
 //        }
         return result;
+    }
+
+    private String resolveHostNameWithRetry(int smb_level, String host_name) {
+        String addr = CommonUtilities.resolveHostName(mGp, mStwa.util, smb_level, host_name);
+        for (int i = 1; i <= 6 && addr == null && mGp.syncThreadCtrl.isEnabled(); i++) {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    mStwa.context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            mStwa.util.addLogMsg("W", "", "Host name lookup failed, retry " + i + "/6. Network=" +
+                    (ni == null ? "none" : ni.getTypeName() + "/" + ni.getDetailedState()));
+            android.os.SystemClock.sleep(5000);
+            addr = CommonUtilities.resolveHostName(mGp, mStwa.util, smb_level, host_name);
+        }
+        return addr;
     }
 
     final public boolean isIpAddressAndPortConnected(String address, int port, int timeout) {
