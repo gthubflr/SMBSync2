@@ -1,0 +1,19 @@
+name: APK bauen
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - run: bash gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMBSync2-apk
+          path: SMBSync2/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
